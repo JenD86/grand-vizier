@@ -1,0 +1,42 @@
+# Canonical entity registry — the source of truth for resolving people and
+# organizations across Gmail, WhatsApp, and Calendar.
+#
+# Each entry:
+#   slug:      unique key, also the dossier filename (relationships/<slug>.md)
+#   name:      canonical display name
+#   kind:      person | org
+#   org:       (optional) slug of the org this person belongs to
+#   tier:      freeform — e.g. investor, prospect, champion, partner, press
+#   emails:    every address they write or receive mail from
+#   phones:    E.164 preferred ("+15551234567"); digits are what matter
+#   wa_names:  WhatsApp display names exactly as they appear in chat exports
+#
+# Resolution is deterministic: a message only attaches to an entity when an
+# identifier matches exactly (phones compare on digits). Unknown senders are
+# logged as unmatched so you can extend this registry — never guessed.
+
+entities:
+  - slug: jane-doe
+    name: Jane Doe
+    kind: person
+    org: acme-corp
+    tier: investor
+    emails: [jane@acme.com, jane.doe@gmail.com]
+    phones: ["+15551234567"]
+    wa_names: ["Jane Doe"]
+  - slug: acme-corp
+    name: Acme Corp
+    kind: org
+    tier: prospect
+#  - slug: jane-doe
+#    name: Jane Doe
+#    kind: person
+#    org: acme-corp
+#    tier: investor
+#    emails: [jane@acme.com, jane.doe@gmail.com]
+#    phones: ["+15551234567"]
+#    wa_names: ["Jane D"]
+#  - slug: acme-corp
+#    name: Acme Corp
+#    kind: org
+#    tier: prospect

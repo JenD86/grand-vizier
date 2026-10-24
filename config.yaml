@@ -1,0 +1,19 @@
+# Grand Vizier configuration.
+
+# Who "you" are — messages from these identifiers count as outbound (not awaiting
+# your reply). Add every address / WhatsApp display name you send from.
+user:
+  emails: []
+    # - you@yourcompany.com
+  wa_names: ["Me"]
+    # - "Your Name"
+
+# WhatsApp exports are ambiguous about 03/04 meaning March 4 or April 3.
+# true  = DD/MM/YYYY (most of the world)
+# false = MM/DD/YYYY (US-style exports)
+whatsapp_day_first: true
+
+# Digest thresholds.
+digest:
+  awaiting_reply_days: 3      # inbound threads silent this long are flagged
+  upcoming_days: 7            # calendar lookahead window

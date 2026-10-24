@@ -1,0 +1,14 @@
+# Private corpus, credentials, and raw exports — never commit.
+data/
+.env
+credentials.json
+token.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
