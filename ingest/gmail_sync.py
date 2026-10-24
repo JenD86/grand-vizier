@@ -77,6 +77,16 @@ def _store_thread(conn: sqlite3.Connection, thread: dict, user_emails: set) -> d
     thread_id = f"gmail:{thread['id']}"
     subject = _header(msgs[0], "Subject") if msgs else ""
     stats = {"inserted": 0, "unmatched": 0}
+    if msgs:  # thread row must exist before messages FK-reference it
+        db.upsert_thread(
+            conn, thread_id, "gmail", subject,
+            datetime.fromtimestamp(
+                int(msgs[0]["internalDate"]) / 1000, tz=timezone.utc
+            ).isoformat(),
+            datetime.fromtimestamp(
+                int(msgs[-1]["internalDate"]) / 1000, tz=timezone.utc
+            ).isoformat(),
+        )
     for msg in msgs:
         ts = datetime.fromtimestamp(
             int(msg["internalDate"]) / 1000, tz=timezone.utc
@@ -113,31 +123,26 @@ def _store_thread(conn: sqlite3.Connection, thread: dict, user_emails: set) -> d
         if not new:
             continue
         stats["inserted"] += 1
-    if msgs:
-        db.upsert_thread(
-            conn, thread_id, "gmail", subject,
-            datetime.fromtimestamp(
-                int(msgs[0]["internalDate"]) / 1000, tz=timezone.utc
-            ).isoformat(),
-            datetime.fromtimestamp(
-                int(msgs[-1]["internalDate"]) / 1000, tz=timezone.utc
-            ).isoformat(),
-        )
     return stats
 
 
 def _full_sync(svc, conn: sqlite3.Connection, user_emails: set) -> dict:
-    stats = {"threads": 0, "inserted": 0, "unmatched": 0}
+    stats = {"threads": 0, "inserted": 0, "unmatched": 0, "failed": 0}
     page = None
     while True:
         resp = svc.users().threads().list(
             userId="me", pageToken=page, maxResults=100
         ).execute()
         for stub in resp.get("threads", []):
-            thread = svc.users().threads().get(
-                userId="me", id=stub["id"], format="full"
-            ).execute()
-            s = _store_thread(conn, thread, user_emails)
+            try:
+                thread = svc.users().threads().get(
+                    userId="me", id=stub["id"], format="full"
+                ).execute()
+                s = _store_thread(conn, thread, user_emails)
+            except Exception:
+                conn.rollback()
+                stats["failed"] += 1
+                continue
             stats["threads"] += 1
             stats["inserted"] += s["inserted"]
             stats["unmatched"] += s["unmatched"]
@@ -171,12 +176,17 @@ def _incremental_sync(svc, conn: sqlite3.Connection, cursor: str, user_emails: s
         if not page:
             new_cursor = str(resp.get("historyId", cursor))
             break
-    stats = {"threads": 0, "inserted": 0, "unmatched": 0}
+    stats = {"threads": 0, "inserted": 0, "unmatched": 0, "failed": 0}
     for tid in thread_ids:
-        thread = svc.users().threads().get(
-            userId="me", id=tid, format="full"
-        ).execute()
-        s = _store_thread(conn, thread, user_emails)
+        try:
+            thread = svc.users().threads().get(
+                userId="me", id=tid, format="full"
+            ).execute()
+            s = _store_thread(conn, thread, user_emails)
+        except Exception:
+            conn.rollback()
+            stats["failed"] += 1
+            continue
         stats["threads"] += 1
         stats["inserted"] += s["inserted"]
         stats["unmatched"] += s["unmatched"]
