@@ -1,16 +1,20 @@
 """Incremental Gmail → SQLite sync using users.history (historyId cursor).
 
-First run does a full thread crawl and records the mailbox historyId; later
-runs fetch only threads touched since then. If the historyId has expired
-(Gmail 404s the history request), we fall back to a full crawl — message ids
-are stable so re-importing is cheap and idempotent.
+First run crawls only engaged threads — anything from the past year with at
+least one read or sent message (unread spam never matches). Later runs fetch
+only threads touched since the recorded historyId, still filtered by the
+same engagement rule. If the historyId has expired (Gmail 404s the history
+request), we fall back to a full crawl — message ids are stable so
+re-importing is cheap and idempotent.
 """
 
 import base64
 import html
 import json
+import random
 import re
 import sqlite3
+import time
 from datetime import datetime, timezone
 from email.utils import parseaddr
 
@@ -21,8 +25,53 @@ from . import config, db, entities
 from .google_auth import get_credentials
 
 
+# Server-side filter for the initial crawl: past-year threads containing at
+# least one message the user has read (is:read) or sent (in:sent). Threads
+# that are entirely unread — the spam/newsletter pile — are never returned.
+# Spam/trash are excluded by default unless includeSpamTrash is set.
+ENGAGED_QUERY = "newer_than:1y {is:read in:sent}"
+
+
 def _service():
     return build("gmail", "v1", credentials=get_credentials(), cache_discovery=False)
+
+
+def _throttled(err: HttpError) -> bool:
+    if err.resp.status == 429:
+        return True
+    if err.resp.status != 403:
+        return False
+    try:
+        reasons = {
+            d.get("reason", "")
+            for d in json.loads(err.content)["error"]["errors"]
+        }
+    except Exception:
+        return False
+    return bool(reasons & {"rateLimitExceeded", "userRateLimitExceeded"})
+
+
+def _execute(req, tries: int = 6):
+    """Run an API request, backing off on per-minute quota errors."""
+    for attempt in range(tries):
+        try:
+            return req.execute()
+        except HttpError as e:
+            if not _throttled(e) or attempt == tries - 1:
+                raise
+            time.sleep(min(60, 5 * 2 ** attempt) + random.random())
+
+
+def _is_engaged(thread: dict) -> bool:
+    """Match ENGAGED_QUERY locally: some message outside spam/trash is read
+    or sent by the user."""
+    for msg in thread.get("messages") or []:
+        labels = set(msg.get("labelIds") or [])
+        if "SPAM" in labels or "TRASH" in labels:
+            continue
+        if "SENT" in labels or "UNREAD" not in labels:
+            return True
+    return False
 
 
 def _b64decode(data: str) -> str:
@@ -130,14 +179,14 @@ def _full_sync(svc, conn: sqlite3.Connection, user_emails: set) -> dict:
     stats = {"threads": 0, "inserted": 0, "unmatched": 0, "failed": 0}
     page = None
     while True:
-        resp = svc.users().threads().list(
-            userId="me", pageToken=page, maxResults=100
-        ).execute()
+        resp = _execute(svc.users().threads().list(
+            userId="me", q=ENGAGED_QUERY, pageToken=page, maxResults=100
+        ))
         for stub in resp.get("threads", []):
             try:
-                thread = svc.users().threads().get(
+                thread = _execute(svc.users().threads().get(
                     userId="me", id=stub["id"], format="full"
-                ).execute()
+                ))
                 s = _store_thread(conn, thread, user_emails)
             except Exception:
                 conn.rollback()
@@ -152,7 +201,7 @@ def _full_sync(svc, conn: sqlite3.Connection, user_emails: set) -> dict:
         if not page:
             break
     conn.commit()
-    profile = svc.users().getProfile(userId="me").execute()
+    profile = _execute(svc.users().getProfile(userId="me"))
     db.set_cursor(conn, "gmail", str(profile["historyId"]))
     return stats
 
@@ -161,12 +210,12 @@ def _incremental_sync(svc, conn: sqlite3.Connection, cursor: str, user_emails: s
     thread_ids: set[str] = set()
     page = None
     while True:
-        resp = svc.users().history().list(
+        resp = _execute(svc.users().history().list(
             userId="me",
             startHistoryId=cursor,
             historyTypes=["messageAdded", "labelAdded", "labelRemoved"],
             pageToken=page,
-        ).execute()
+        ))
         for record in resp.get("history", []):
             for added in record.get("messagesAdded", []):
                 tid = added["message"].get("threadId")
@@ -176,12 +225,15 @@ def _incremental_sync(svc, conn: sqlite3.Connection, cursor: str, user_emails: s
         if not page:
             new_cursor = str(resp.get("historyId", cursor))
             break
-    stats = {"threads": 0, "inserted": 0, "unmatched": 0, "failed": 0}
+    stats = {"threads": 0, "inserted": 0, "unmatched": 0, "failed": 0, "skipped": 0}
     for tid in thread_ids:
         try:
-            thread = svc.users().threads().get(
+            thread = _execute(svc.users().threads().get(
                 userId="me", id=tid, format="full"
-            ).execute()
+            ))
+            if not _is_engaged(thread):
+                stats["skipped"] += 1
+                continue
             s = _store_thread(conn, thread, user_emails)
         except Exception:
             conn.rollback()
