@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Grand Vizier sync
+
+[Timer]
+OnCalendar=*-*-* 07:30:00
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

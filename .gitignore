@@ -12,3 +12,6 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+
+# WhatsApp bridge binary + session
+bridge/gv-whatsapp-bridge
