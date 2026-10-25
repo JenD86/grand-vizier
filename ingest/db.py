@@ -57,6 +57,23 @@ CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
     message_id UNINDEXED, subject, sender, body
 );
 
+-- Prose documents (repo markdown: articles, READMEs, docs) — same corpus,
+-- indexed for unified search alongside messages.
+CREATE TABLE IF NOT EXISTS documents (
+    id          TEXT PRIMARY KEY,   -- 'repo:<name>:<relpath>'
+    source      TEXT NOT NULL,      -- 'repo'
+    repo        TEXT,
+    path        TEXT,
+    title       TEXT,
+    sha         TEXT,               -- content hash: skip unchanged files
+    modified_ts TEXT,
+    body        TEXT
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts USING fts5(
+    document_id UNINDEXED, title, body
+);
+
 CREATE TABLE IF NOT EXISTS message_entities (
     message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
     entity_id  INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
@@ -226,14 +243,75 @@ def record_unmatched(conn: sqlite3.Connection, source: str, sender: str) -> None
     )
 
 
+def upsert_document(
+    conn: sqlite3.Connection,
+    *,
+    document_id: str,
+    source: str = "repo",
+    repo: str | None = None,
+    path: str,
+    title: str | None,
+    sha: str,
+    modified_ts: str,
+    body: str,
+) -> bool:
+    """Insert/reindex a prose document. Returns True if it was new or changed.
+    Skips unchanged files (same sha) without touching the FTS index."""
+    row = conn.execute(
+        "SELECT sha FROM documents WHERE id = ?", (document_id,)
+    ).fetchone()
+    if row and row["sha"] == sha:
+        return False
+    conn.execute(
+        """INSERT INTO documents (id, source, repo, path, title, sha,
+                                  modified_ts, body)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+               title = excluded.title, sha = excluded.sha,
+               modified_ts = excluded.modified_ts, body = excluded.body""",
+        (document_id, source, repo, path, title, sha, modified_ts, body),
+    )
+    conn.execute("DELETE FROM documents_fts WHERE document_id = ?", (document_id,))
+    conn.execute(
+        "INSERT INTO documents_fts (document_id, title, body) VALUES (?, ?, ?)",
+        (document_id, title, body),
+    )
+    return True
+
+
+def prune_documents(conn: sqlite3.Connection, keep_ids: set[str], **scope) -> int:
+    """Delete indexed documents matching <scope> (e.g. source='repo',
+    repo=name) that are no longer present."""
+    where = " AND ".join(f"{k} = ?" for k in scope)
+    rows = conn.execute(
+        f"SELECT id FROM documents WHERE {where}", tuple(scope.values())
+    ).fetchall()
+    stale = [r["id"] for r in rows if r["id"] not in keep_ids]
+    for did in stale:
+        conn.execute("DELETE FROM documents WHERE id = ?", (did,))
+        conn.execute("DELETE FROM documents_fts WHERE document_id = ?", (did,))
+    return len(stale)
+
+
 def search(conn: sqlite3.Connection, query: str, limit: int = 20) -> list[sqlite3.Row]:
-    """Full-text search over message bodies/subjects, joined back to messages."""
+    """Full-text search over message bodies/subjects and indexed documents."""
     return conn.execute(
-        """SELECT m.id, m.ts, m.source, m.sender, m.subject, m.thread_id,
-                  snippet(messages_fts, 3, '>>>', '<<<', '…', 40) AS snippet
-           FROM messages_fts f
-           JOIN messages m ON m.id = f.message_id
-           WHERE messages_fts MATCH ?
-           ORDER BY m.ts DESC LIMIT ?""",
-        (query, limit),
+        """SELECT * FROM (
+             SELECT m.id, m.ts, m.source, m.sender, m.subject, m.thread_id,
+                    snippet(messages_fts, 3, '>>>', '<<<', '…', 40) AS snippet
+             FROM messages_fts f
+             JOIN messages m ON m.id = f.message_id
+             WHERE messages_fts MATCH :q
+             UNION ALL
+             SELECT d.id, d.modified_ts,
+                    d.source || CASE WHEN d.repo IS NOT NULL
+                                     THEN ':' || d.repo ELSE '' END,
+                    d.path, d.title, d.path,
+                    snippet(documents_fts, 2, '>>>', '<<<', '…', 40)
+             FROM documents_fts f
+             JOIN documents d ON d.id = f.document_id
+             WHERE documents_fts MATCH :q
+           )
+           ORDER BY ts DESC LIMIT :limit""",
+        {"q": query, "limit": limit},
     ).fetchall()
