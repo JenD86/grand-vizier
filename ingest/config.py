@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 WA_INBOX = RAW_DIR / "whatsapp"
+WA_LIVE_DIR = RAW_DIR / "whatsapp-live"
 DB_PATH = DATA_DIR / "store.sqlite"
 RELATIONSHIPS_DIR = ROOT / "relationships"
 REGISTRY_PATH = RELATIONSHIPS_DIR / "_registry.yaml"
@@ -22,11 +23,15 @@ CREDENTIALS_PATH = Path(os.environ.get("GV_CREDENTIALS", DATA_DIR / "credentials
 SCOPES = [
     "https://www.googleapis.com/auth/gmail.readonly",
     "https://www.googleapis.com/auth/calendar.readonly",
+    "https://www.googleapis.com/auth/drive.readonly",
 ]
+
+DRIVE_MANIFEST = DATA_DIR / "drive_folders.txt"
 
 
 def ensure_dirs() -> None:
-    for d in (DATA_DIR, RAW_DIR, WA_INBOX, BRIEFINGS_DIR, RELATIONSHIPS_DIR):
+    for d in (DATA_DIR, RAW_DIR, WA_INBOX, WA_LIVE_DIR, BRIEFINGS_DIR,
+              RELATIONSHIPS_DIR):
         d.mkdir(parents=True, exist_ok=True)
 
 

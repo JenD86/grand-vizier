@@ -24,7 +24,8 @@ def _conn():
 def cmd_sync(args) -> int:
     conn = _conn()
     entities.sync_registry(conn)
-    sources = [args.source] if args.source else ["gmail", "calendar"]
+    sources = ([args.source] if args.source
+               else ["gmail", "calendar", "whatsapp", "repos", "drive"])
     for source in sources:
         if source == "gmail":
             from . import gmail_sync
@@ -32,6 +33,15 @@ def cmd_sync(args) -> int:
         elif source == "calendar":
             from . import calendar_sync
             stats = calendar_sync.sync(conn, full=args.full)
+        elif source == "whatsapp":
+            from . import whatsapp_live
+            stats = whatsapp_live.ingest(conn)
+        elif source == "repos":
+            from . import repos
+            stats = repos.sync(conn)
+        elif source == "drive":
+            from . import drive_sync
+            stats = drive_sync.sync(conn)
         else:
             print(f"unknown source: {source}", file=sys.stderr)
             return 2
@@ -149,7 +159,8 @@ def main(argv=None) -> int:
 
     s = sub.add_parser("sync", help="pull new mail + calendar events")
     s.add_argument("--full", action="store_true", help="ignore cursors, re-crawl")
-    s.add_argument("--source", choices=["gmail", "calendar"])
+    s.add_argument("--source",
+                   choices=["gmail", "calendar", "whatsapp", "repos", "drive"])
     s.set_defaults(fn=cmd_sync)
 
     s = sub.add_parser("import-wa", help="import a WhatsApp chat export (.txt/.zip)")
