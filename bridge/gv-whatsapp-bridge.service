@@ -1,0 +1,20 @@
+# systemd user unit — keeps the WhatsApp bridge running.
+#   cp bridge/gv-whatsapp-bridge.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now gv-whatsapp-bridge
+# (Optional, survives logout: `sudo loginctl enable-linger $USER`)
+[Unit]
+Description=Grand Vizier WhatsApp bridge (whatsmeow -> JSONL)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart="/home/jen/Desktop/Grand Vizier/grand-vizier/bridge/gv-whatsapp-bridge" --root "/home/jen/Desktop/Grand Vizier/grand-vizier"
+Restart=always
+RestartSec=30
+# Session + corpus are sensitive; keep logs user-local.
+StandardOutput=append:%h/.local/state/gv-whatsapp-bridge.log
+StandardError=append:%h/.local/state/gv-whatsapp-bridge.log
+
+[Install]
+WantedBy=default.target
