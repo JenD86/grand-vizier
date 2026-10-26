@@ -125,6 +125,37 @@ to the timer.
 Then just ask questions in a Devin session: "how do I handle Jane?", "prep me
 for tomorrow's meeting", "/briefing".
 
+## Two-machine setup (collector + reader)
+
+Designate one machine — the one that's on most — as the **collector**:
+it runs the WhatsApp bridge, the gmail/calendar/drive syncs, and is the
+single writer to `data/store.sqlite`. Other machines are **readers**:
+they run Devin sessions against a pulled copy of the corpus.
+
+On the reader machine, set `collector.host` / `collector.repo` in
+`config.yaml`, then:
+
+```bash
+.venv/bin/vizier pull-corpus           # ssh snapshot + merge into local store
+.venv/bin/vizier digest                # see what the fresh corpus says
+```
+
+The pull is a **merge**, not a replace — entities remap by slug across
+machines, messages dedupe by content id, and local-only records (e.g. a
+manual WhatsApp import done here) survive. It is idempotent; run it as
+often as you like. Git carries the curated layer (registry, dossiers,
+skills) — keep pulling/pushing the repo as usual.
+
+Rules of the road:
+
+- One writer per corpus. Run ingestion (bridge, `vizier sync`) on the
+  collector; readers should pull, not sync — two machines hitting Gmail
+  independently just burns quota and forks the corpus.
+- `pull-corpus` is symmetric — run it on the collector pointing back at
+  the laptop if you ever ingest something local that the collector lacks.
+- Never copy `data/wa-session/` between machines: one WhatsApp pairing,
+  one running instance.
+
 ## Notes & limits
 
 - **WhatsApp timestamps**: live-bridge messages carry real UTC. Manual

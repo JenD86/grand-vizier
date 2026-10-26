@@ -114,6 +114,15 @@ def cmd_unmatched(args) -> int:
     return 0
 
 
+def cmd_pull_corpus(args) -> int:
+    from . import corpus_sync
+    stats = corpus_sync.pull(host=args.host, repo=args.repo)
+    for k, v in stats.items():
+        print(f"{k:22} {v}")
+    print("\nRun `vizier digest` to see what the fresh corpus says.")
+    return 0
+
+
 def cmd_doctor(args) -> int:
     ok = True
     print(f"repo:            {config.ROOT}")
@@ -181,6 +190,12 @@ def main(argv=None) -> int:
 
     s = sub.add_parser("unmatched", help="senders awaiting registry mapping")
     s.set_defaults(fn=cmd_unmatched)
+
+    s = sub.add_parser("pull-corpus",
+                       help="merge a remote machine's corpus into this one via SSH")
+    s.add_argument("host", nargs="?", help="ssh target (default: collector.host)")
+    s.add_argument("--repo", help="repo path on remote (default: collector.repo)")
+    s.set_defaults(fn=cmd_pull_corpus)
 
     s = sub.add_parser("doctor", help="check auth, db, and registry health")
     s.set_defaults(fn=cmd_doctor)
