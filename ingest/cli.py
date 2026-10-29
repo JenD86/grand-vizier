@@ -24,6 +24,9 @@ def _conn():
 def cmd_sync(args) -> int:
     conn = _conn()
     entities.sync_registry(conn)
+    purged = entities.purge_ignored(conn) + entities.purge_user_senders(conn)
+    if purged:
+        print(f"purged {purged} ignored/self senders from the unmatched queue")
     sources = ([args.source] if args.source
                else ["gmail", "calendar", "whatsapp", "repos", "drive"])
     for source in sources:
@@ -54,6 +57,8 @@ def cmd_import_wa(args) -> int:
     from . import whatsapp
     conn = _conn()
     entities.sync_registry(conn)
+    entities.purge_ignored(conn)
+    entities.purge_user_senders(conn)
     path = Path(args.file)
     if not path.exists():
         print(f"not found: {path}", file=sys.stderr)
@@ -102,15 +107,86 @@ def cmd_entities(args) -> int:
     return 0
 
 
+def _domain_of(sender: str) -> str:
+    return sender.rsplit("@", 1)[1].lower() if "@" in sender else sender
+
+
 def cmd_unmatched(args) -> int:
     conn = _conn()
     rows = entities.unresolved_senders(conn)
     if not rows:
         print("All senders resolved.")
         return 0
+    # Group by domain — the interesting question is usually "which sites are
+    # mailing me", and whole domains triage in one line.
+    by_domain: dict[str, list] = {}
     for r in rows:
-        print(f"[{r['source']:8}] {r['sender']:40} {r['count']:4}×  last {r['last_seen'][:10]}")
-    print("\nAdd these to relationships/_registry.yaml, then re-run `vizier sync`.")
+        by_domain.setdefault(_domain_of(r["sender"]), []).append(r)
+    for domain in sorted(by_domain, key=lambda d: -sum(r["count"] for r in by_domain[d])):
+        group = by_domain[domain]
+        total = sum(r["count"] for r in group)
+        print(f"\n{domain}  ({len(group)} senders, {total}×)")
+        for r in group:
+            print(f"  [{r['source']:8}] {r['sender']:44} {r['count']:3}×  last {r['last_seen'][:10]}")
+    print("\n`vizier ignore <sender-or-domain>` to silence, or add real contacts")
+    print("to relationships/_registry.yaml, then re-run `vizier sync`.")
+    return 0
+
+
+def cmd_ignore(args) -> int:
+    added, rejected = entities.add_ignored(args.senders)
+    for kind, vals in added.items():
+        for v in vals:
+            print(f"ignored ({kind}): {v}")
+    for v in rejected:
+        print(f"refused: {v} is a freemail domain — ignore individual senders instead")
+    conn = _conn()
+    purged = entities.purge_ignored(conn) + entities.purge_user_senders(conn)
+    if purged:
+        print(f"purged {purged} matching rows from the unmatched queue")
+    return 0
+
+
+def cmd_triage(args) -> int:
+    """Interactive walk of the unmatched queue, grouped by domain."""
+    conn = _conn()
+    rows = entities.unresolved_senders(conn)
+    if not rows:
+        print("Nothing to triage — all senders resolved.")
+        return 0
+    by_domain: dict[str, list] = {}
+    for r in rows:
+        by_domain.setdefault(_domain_of(r["sender"]), []).append(r)
+    domains = sorted(by_domain, key=lambda d: -sum(r["count"] for r in by_domain[d]))
+    print(f"{len(rows)} unmatched senders across {len(domains)} domains.\n"
+          "[d] ignore domain · [i] ignore all senders listed · [s]kip · [q]uit\n")
+    ignored: list[str] = []
+    for domain in domains:
+        group = by_domain[domain]
+        total = sum(r["count"] for r in group)
+        print(f"{domain}  ({len(group)} senders, {total}×)")
+        for r in group[:8]:
+            print(f"   {r['sender']:50} {r['count']:3}×")
+        if len(group) > 8:
+            print(f"   … and {len(group) - 8} more")
+        try:
+            choice = input("? ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            break
+        if choice == "q":
+            break
+        if (choice == "d" and all("@" in r["sender"] for r in group)
+                and not entities.is_freemail_domain(domain)):
+            ignored.append(domain)
+        elif choice == "i":
+            ignored.extend(r["sender"] for r in group)
+        # 's' or anything else: skip
+    if ignored:
+        entities.add_ignored(ignored)
+        purged = entities.purge_ignored(conn) + entities.purge_user_senders(conn)
+        print(f"\nignored {len(ignored)} entries, purged {purged} rows.")
+    else:
+        print("\nnothing ignored.")
     return 0
 
 
@@ -190,6 +266,14 @@ def main(argv=None) -> int:
 
     s = sub.add_parser("unmatched", help="senders awaiting registry mapping")
     s.set_defaults(fn=cmd_unmatched)
+
+    s = sub.add_parser("ignore", help="add senders/domains to the ignore list")
+    s.add_argument("senders", nargs="+",
+                   help="emails, domains, phone numbers, or WhatsApp names")
+    s.set_defaults(fn=cmd_ignore)
+
+    s = sub.add_parser("triage", help="interactively ignore noise senders")
+    s.set_defaults(fn=cmd_triage)
 
     s = sub.add_parser("pull-corpus",
                        help="merge a remote machine's corpus into this one via SSH")

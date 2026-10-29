@@ -31,7 +31,8 @@ def _store_event(conn: sqlite3.Connection, ev: dict, user_emails: set) -> None:
         email = (a.get("email") or "").lower()
         is_self = a.get("self") or email in user_emails
         entity_id = None if is_self else entities.resolve(conn, "email", email)
-        if email and entity_id is None and not is_self:
+        if (email and entity_id is None and not is_self
+                and not entities.is_ignored(conn, "calendar", email)):
             db.record_unmatched(conn, "calendar", email)
         attendees.append({
             "email": email,

@@ -15,6 +15,8 @@ import yaml
 
 from . import config
 
+IGNORED_PATH = config.RELATIONSHIPS_DIR / "_ignored.yaml"
+
 
 def normalize_email(raw: str) -> str:
     """Extract and normalize the address part of 'Name <a@b.c>' or 'a@b.c'."""
@@ -136,3 +138,128 @@ def unresolved_senders(conn: sqlite3.Connection) -> list[sqlite3.Row]:
         """SELECT source, sender, count, last_seen FROM unmatched_senders
            ORDER BY count DESC, last_seen DESC"""
     ).fetchall()
+
+
+# ------------------------------------------------------------------- ignore
+
+def load_ignored(path: Path | None = None) -> dict:
+    """Load the ignore list: senders that are known noise — newsletters,
+    notifications, receipts — that should never reach the unmatched queue.
+
+        ignored:
+          emails:   [no-reply@glueup.com]
+          domains:  [mail.anthropic.com]   # matches *@domain and *@*.domain
+          wa_names: [Some Broadcast]
+          phones:   ["+15550001111"]
+    """
+    path = path or IGNORED_PATH
+    if not path.exists():
+        return {"emails": set(), "domains": set(), "wa_names": set(), "phones": set()}
+    data = (yaml.safe_load(path.read_text()) or {}).get("ignored") or {}
+    return {
+        "emails": {normalize_email(e) for e in data.get("emails") or []},
+        "domains": {str(d).strip().lower() for d in data.get("domains") or []},
+        "wa_names": {str(n).strip() for n in data.get("wa_names") or []},
+        "phones": {normalize_phone(p) for p in data.get("phones") or []},
+    }
+
+
+def _domain_matches(email: str, domains: set) -> bool:
+    if "@" not in email:
+        return False
+    host = email.rsplit("@", 1)[1]
+    return any(host == d or host.endswith("." + d) for d in domains)
+
+
+def is_ignored(conn: sqlite3.Connection | None, source: str, raw: str,
+               ignored: dict | None = None) -> bool:
+    """True if this sender is on the ignore list for its channel."""
+    ignored = ignored or load_ignored()
+    if not raw:
+        return False
+    if source in ("gmail", "calendar"):
+        email = normalize_email(raw)
+        return email in ignored["emails"] or _domain_matches(email, ignored["domains"])
+    if source == "whatsapp":
+        digits = normalize_phone(raw)
+        if digits and digits in ignored["phones"]:
+            return True
+        return raw.strip() in ignored["wa_names"]
+    return False
+
+
+def purge_ignored(conn: sqlite3.Connection) -> int:
+    """Delete unmatched_senders rows now covered by the ignore list."""
+    ignored = load_ignored()
+    removed = 0
+    for r in conn.execute("SELECT id, source, sender FROM unmatched_senders").fetchall():
+        if is_ignored(conn, r["source"], r["sender"], ignored):
+            conn.execute("DELETE FROM unmatched_senders WHERE id = ?", (r["id"],))
+            removed += 1
+    conn.commit()
+    return removed
+
+
+def purge_user_senders(conn: sqlite3.Connection) -> int:
+    """Drop unmatched rows that are actually the user — stale entries recorded
+    before config.yaml listed their addresses."""
+    user = config.user_identifiers()
+    removed = 0
+    for r in conn.execute("SELECT id, source, sender FROM unmatched_senders").fetchall():
+        sender = r["sender"]
+        if (normalize_email(sender) in user["emails"]
+                or sender.strip() in user["wa_names"]):
+            conn.execute("DELETE FROM unmatched_senders WHERE id = ?", (r["id"],))
+            removed += 1
+    conn.commit()
+    return removed
+
+
+# Freemail providers where domain-level ignores would silence real people.
+FREEMAIL_DOMAINS = {
+    "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "yahoo.com",
+    "yahoo.com.sg", "aol.com", "icloud.com", "me.com", "proton.me",
+    "protonmail.com", "mail.com", "live.com", "msn.com", "zoho.com",
+}
+
+
+def is_freemail_domain(domain: str) -> bool:
+    return domain.strip().lower() in FREEMAIL_DOMAINS
+
+
+def _classify_identifier(value: str) -> str:
+    """'a@b.c' -> email; 'sub.corp.com' -> domain; digits -> phone; else wa_name."""
+    value = value.strip()
+    if "@" in value:
+        return "email"
+    if re.fullmatch(r"[\d\s()+.-]{7,}", value):
+        return "phone"
+    if "." in value and " " not in value:
+        return "domain"
+    return "wa_name"
+
+
+def add_ignored(values: list[str], path: Path | None = None) -> tuple[dict, list[str]]:
+    """Append senders to the ignore file, auto-classifying each.
+    Returns ({kind: [values added]}, [rejected values]).
+    Freemail domains are rejected — ignoring gmail.com would silence humans."""
+    rejected = [v for v in values
+                if _classify_identifier(v) == "domain" and is_freemail_domain(v)]
+    values = [v for v in values if v not in rejected]
+    path = path or IGNORED_PATH
+    data = {"ignored": {"emails": [], "domains": [], "wa_names": [], "phones": []}}
+    if path.exists():
+        existing = yaml.safe_load(path.read_text()) or {}
+        for k, v in (existing.get("ignored") or {}).items():
+            data["ignored"].setdefault(k, []).extend(v or [])
+    key = {"email": "emails", "domain": "domains",
+           "wa_name": "wa_names", "phone": "phones"}
+    added: dict[str, list[str]] = {}
+    for v in values:
+        kind = _classify_identifier(v)
+        lst = data["ignored"].setdefault(key[kind], [])
+        if v not in lst:
+            lst.append(v)
+            added.setdefault(key[kind], []).append(v)
+    path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
+    return added, rejected

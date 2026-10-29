@@ -139,9 +139,19 @@ def build_digest(conn: sqlite3.Connection, cfg: dict | None = None,
     lines.append("## Unmatched senders")
     rows = entities.unresolved_senders(conn)
     if rows:
-        lines.append("Map these in `relationships/_registry.yaml`:")
+        lines.append("Map real contacts in `relationships/_registry.yaml`;")
+        lines.append("silence noise with `vizier ignore` or `vizier triage`:")
+        by_domain: dict[str, list] = {}
         for r in rows:
-            lines.append(f"- [{r['source']}] `{r['sender']}` — seen {r['count']}×, last {r['last_seen'][:10]}")
+            host = r["sender"].rsplit("@", 1)[1].lower() if "@" in r["sender"] else r["sender"]
+            by_domain.setdefault(host, []).append(r)
+        for domain in sorted(by_domain, key=lambda d: -sum(r["count"] for r in by_domain[d]))[:15]:
+            group = by_domain[domain]
+            total = sum(r["count"] for r in group)
+            sample = group[0]["sender"]
+            lines.append(f"- `{domain}` — {len(group)} senders, {total}× (e.g. `{sample}`)")
+        if len(by_domain) > 15:
+            lines.append(f"- … and {len(by_domain) - 15} more domains — run `vizier unmatched`")
     else:
         lines.append("All senders resolved.")
     lines.append("")

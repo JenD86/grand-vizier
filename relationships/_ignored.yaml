@@ -1,0 +1,15 @@
+# Ignore list — senders that are known noise (newsletters, notifications,
+# receipts, marketing) and should never reach the unmatched queue.
+#
+# Managed by `vizier ignore` / `vizier triage`; edit by hand freely.
+#
+#   emails:   exact addresses (normalized, case-insensitive)
+#   domains:  whole domains — matches *@domain and *@*.sub.domain
+#   wa_names: WhatsApp display names exactly as they appear in exports
+#   phones:   phone numbers (digits are what matter)
+
+ignored:
+  emails: []
+  domains: []
+  wa_names: []
+  phones: []

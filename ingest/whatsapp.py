@@ -146,7 +146,8 @@ def import_export(
                 is_user = True
             else:
                 entity_id = entities.resolve_email_or_phone(conn, msg.sender)
-                if entity_id is None:
+                if (entity_id is None
+                        and not entities.is_ignored(conn, "whatsapp", msg.sender)):
                     db.record_unmatched(conn, "whatsapp", msg.sender)
                     unmatched += 1
         mid = _message_id(chat, msg, seq)

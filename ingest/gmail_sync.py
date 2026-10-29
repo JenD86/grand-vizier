@@ -144,7 +144,8 @@ def _store_thread(conn: sqlite3.Connection, thread: dict, user_emails: set) -> d
         sender_email = parseaddr(sender_raw)[1].strip().lower()
         recipients = _addr_list(_header(msg, "To")) + _addr_list(_header(msg, "Cc"))
         entity_id = entities.resolve(conn, "email", sender_raw) if sender_email else None
-        if sender_email and entity_id is None and sender_email not in user_emails:
+        if (sender_email and entity_id is None and sender_email not in user_emails
+                and not entities.is_ignored(conn, "gmail", sender_raw)):
             db.record_unmatched(conn, "gmail", sender_email)
             stats["unmatched"] += 1
         mid = f"gmail:{msg['id']}"
