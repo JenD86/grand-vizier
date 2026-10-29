@@ -162,6 +162,7 @@ def _store_thread(conn: sqlite3.Connection, thread: dict, user_emails: set) -> d
             recipients=recipients,
             subject=_header(msg, "Subject") or subject,
             body=_extract_body(msg.get("payload") or {}),
+            labels=msg.get("labelIds"),
         )
         # Link entities even on re-import — the registry may have grown.
         if entity_id is not None:

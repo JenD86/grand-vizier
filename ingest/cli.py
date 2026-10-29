@@ -148,7 +148,30 @@ def cmd_ignore(args) -> int:
 
 
 def cmd_triage(args) -> int:
-    """Interactive walk of the unmatched queue, grouped by domain."""
+    """Interactive walk of the unmatched queue, grouped by domain.
+    --auto applies the engagement rule: ignore senders never read AND never
+    replied to. --dry-run classifies without writing."""
+    if args.auto or args.dry_run:
+        from . import triage as triage_mod
+        conn = _conn()
+        result = triage_mod.auto_triage(conn, apply=args.auto)
+        c = result["classified"]
+        print(f"keep: {len(c['keep'])} senders (replied, read, calendar, or whatsapp)")
+        print(f"ignore candidates: {len(c['ignore'])} senders "
+              f"→ {len(result['ignore_entries'])} ignore entries")
+        if c["unknown"]:
+            print(f"unknown read-status: {len(c['unknown'])} senders — run "
+                  f"`vizier sync --full --source gmail` to backfill labels, "
+                  f"then re-triage")
+        if args.dry_run:
+            for e in result["ignore_entries"][:40]:
+                print(f"  would ignore: {e}")
+            if len(result["ignore_entries"]) > 40:
+                print(f"  … and {len(result['ignore_entries']) - 40} more")
+            return 0
+        purged = result["purged"]
+        print(f"wrote ignores, purged {purged} rows from the unmatched queue")
+        return 0
     conn = _conn()
     rows = entities.unresolved_senders(conn)
     if not rows:
@@ -273,6 +296,10 @@ def main(argv=None) -> int:
     s.set_defaults(fn=cmd_ignore)
 
     s = sub.add_parser("triage", help="interactively ignore noise senders")
+    s.add_argument("--auto", action="store_true",
+                   help="auto-ignore senders never read AND never replied to")
+    s.add_argument("--dry-run", action="store_true",
+                   help="show what --auto would ignore without writing")
     s.set_defaults(fn=cmd_triage)
 
     s = sub.add_parser("pull-corpus",

@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS messages (
     recipients       TEXT,              -- JSON list of raw recipient strings
     subject          TEXT,
     body             TEXT,
-    chat_name        TEXT               -- whatsapp chat this export came from
+    chat_name        TEXT,              -- whatsapp chat this export came from
+    labels           TEXT               -- JSON list (gmail labelIds); NULL on whatsapp
 );
 CREATE INDEX IF NOT EXISTS idx_messages_ts ON messages(ts);
 CREATE INDEX IF NOT EXISTS idx_messages_sender_entity ON messages(sender_entity_id);
@@ -126,6 +127,11 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
+    # Column migrations for databases created before a column existed.
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(messages)")}
+    if "labels" not in cols:
+        conn.execute("ALTER TABLE messages ADD COLUMN labels TEXT")
+        conn.commit()
     return conn
 
 
@@ -182,6 +188,7 @@ def upsert_message(
     subject: str | None,
     body: str | None,
     chat_name: str | None = None,
+    labels: list[str] | None = None,
 ) -> bool:
     """Insert a normalized message. Returns True if it was new.
 
@@ -194,11 +201,12 @@ def upsert_message(
     conn.execute(
         """INSERT INTO messages
            (id, thread_id, source, ts, sender, sender_entity_id, is_user,
-            is_system, recipients, subject, body, chat_name)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            is_system, recipients, subject, body, chat_name, labels)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
                sender_entity_id = COALESCE(excluded.sender_entity_id,
-                                           messages.sender_entity_id)""",
+                                           messages.sender_entity_id),
+               labels = COALESCE(excluded.labels, messages.labels)""",
         (
             message_id,
             thread_id,
@@ -212,6 +220,7 @@ def upsert_message(
             subject,
             body,
             chat_name,
+            json.dumps(labels) if labels is not None else None,
         ),
     )
     if existed:
