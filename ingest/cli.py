@@ -25,8 +25,11 @@ def cmd_sync(args) -> int:
     conn = _conn()
     entities.sync_registry(conn)
     purged = entities.purge_ignored(conn) + entities.purge_user_senders(conn)
+    marked = entities.mark_user_messages(conn)
     if purged:
         print(f"purged {purged} ignored/self senders from the unmatched queue")
+    if marked:
+        print(f"marked {marked} existing messages as yours")
     sources = ([args.source] if args.source
                else ["gmail", "calendar", "whatsapp", "repos", "drive"])
     for source in sources:
@@ -149,28 +152,30 @@ def cmd_ignore(args) -> int:
 
 def cmd_triage(args) -> int:
     """Interactive walk of the unmatched queue, grouped by domain.
-    --auto applies the engagement rule: ignore senders never read AND never
-    replied to. --dry-run classifies without writing."""
+    --auto applies the staleness rule: ignore senders never replied to whose
+    last message is older than STALE_DAYS. --dry-run classifies without
+    writing."""
     if args.auto or args.dry_run:
         from . import triage as triage_mod
         conn = _conn()
         result = triage_mod.auto_triage(conn, apply=args.auto)
         c = result["classified"]
-        print(f"keep: {len(c['keep'])} senders (replied, read, calendar, or whatsapp)")
+        print(f"keep: {len(c['keep'])} senders (replied, fresh, calendar, or whatsapp)")
         print(f"ignore candidates: {len(c['ignore'])} senders "
               f"→ {len(result['ignore_entries'])} ignore entries")
-        if c["unknown"]:
-            print(f"unknown read-status: {len(c['unknown'])} senders — run "
-                  f"`vizier sync --full --source gmail` to backfill labels, "
-                  f"then re-triage")
         if args.dry_run:
             for e in result["ignore_entries"][:40]:
                 print(f"  would ignore: {e}")
             if len(result["ignore_entries"]) > 40:
                 print(f"  … and {len(result['ignore_entries']) - 40} more")
-            return 0
-        purged = result["purged"]
-        print(f"wrote ignores, purged {purged} rows from the unmatched queue")
+        else:
+            purged = result["purged"]
+            print(f"wrote ignores, purged {purged} rows from the unmatched queue")
+        if result["domain_suggestions"]:
+            print("\ndomains with ≥3 ignorable senders — review before "
+                  "upgrading to domain-level ignores:")
+            for d in result["domain_suggestions"][:20]:
+                print(f"  vizier ignore {d}")
         return 0
     conn = _conn()
     rows = entities.unresolved_senders(conn)

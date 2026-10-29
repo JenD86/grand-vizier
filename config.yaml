@@ -3,7 +3,7 @@
 # Who "you" are — messages from these identifiers count as outbound (not awaiting
 # your reply). Add every address / WhatsApp display name you send from.
 user:
-  emails: [jen@eigenform.ai, jen@lexikat.com]
+  emails: [jen@eigenform.ai, jen@lexikat.com, jen@kip.pro]
     # - you@yourcompany.com
   wa_names: [Jen Dodgson]
     # - "Your Name"

@@ -215,6 +215,27 @@ def purge_user_senders(conn: sqlite3.Connection) -> int:
     return removed
 
 
+def mark_user_messages(conn: sqlite3.Connection) -> int:
+    """Set is_user=1 on stored messages sent from the user's identifiers —
+    repairs rows ingested before config.yaml listed all their addresses."""
+    user = config.user_identifiers()
+    marked = 0
+    for email in user["emails"]:
+        cur = conn.execute(
+            "UPDATE messages SET is_user = 1 WHERE is_user = 0 AND sender LIKE ?",
+            (f"%{email}%",),
+        )
+        marked += cur.rowcount
+    for name in user["wa_names"]:
+        cur = conn.execute(
+            "UPDATE messages SET is_user = 1 WHERE is_user = 0 AND source = 'whatsapp' AND sender = ?",
+            (name,),
+        )
+        marked += cur.rowcount
+    conn.commit()
+    return marked
+
+
 # Freemail providers where domain-level ignores would silence real people.
 FREEMAIL_DOMAINS = {
     "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "yahoo.com",

@@ -206,6 +206,7 @@ def upsert_message(
            ON CONFLICT(id) DO UPDATE SET
                sender_entity_id = COALESCE(excluded.sender_entity_id,
                                            messages.sender_entity_id),
+               is_user = excluded.is_user,
                labels = COALESCE(excluded.labels, messages.labels)""",
         (
             message_id,
