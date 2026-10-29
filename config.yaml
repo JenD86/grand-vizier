@@ -3,10 +3,9 @@
 # Who "you" are — messages from these identifiers count as outbound (not awaiting
 # your reply). Add every address / WhatsApp display name you send from.
 user:
-  emails:
-    - jen@eigenform.ai
-    - jen@lexikat.com
-  wa_names: ["Me"]
+  emails: [jen@eigenform.ai]
+    # - you@yourcompany.com
+  wa_names: [Jen Dodgson]
     # - "Your Name"
 
 # WhatsApp exports are ambiguous about 03/04 meaning March 4 or April 3.
@@ -18,3 +17,9 @@ whatsapp_day_first: true
 digest:
   awaiting_reply_days: 3      # inbound threads silent this long are flagged
   upcoming_days: 7            # calendar lookahead window
+
+# Corpus sync: the machine that runs the bridge/daily sync is the writer;
+# other machines pull its SQLite corpus over SSH with `vizier pull-corpus`.
+#collector:
+#  host: my-always-on-pc.local   # ssh target
+#  repo: ~/Grand_Vizier          # repo path on the remote machine
