@@ -53,11 +53,13 @@ def new_activity(conn: sqlite3.Connection, since: str) -> list[sqlite3.Row]:
     ).fetchall()
 
 
-def awaiting_reply(conn: sqlite3.Connection, older_than_days: int, now: str) -> list[sqlite3.Row]:
-    """Threads whose latest message came from someone else, silent for N days."""
-    cutoff = (datetime.fromisoformat(now.replace("Z", "+00:00"))
-              - timedelta(days=older_than_days)).isoformat()
-    return conn.execute(
+def awaiting_reply(conn: sqlite3.Connection, older_than_days: int, now: str,
+                   stale_days: int = 14) -> tuple[list[sqlite3.Row], int]:
+    """Threads whose latest message came from someone else, silent for
+    [older_than_days, stale_days]. Older unreplied threads are dead by the
+    staleness rule — counted, not listed. Returns (rows, n_stale)."""
+    then = datetime.fromisoformat(now.replace("Z", "+00:00"))
+    rows = conn.execute(
         """SELECT t.id, t.source, t.subject, t.last_message_at,
                   m.sender, e.name AS entity_name
            FROM threads t
@@ -65,9 +67,12 @@ def awaiting_reply(conn: sqlite3.Connection, older_than_days: int, now: str) -> 
            LEFT JOIN entities e ON e.id = m.sender_entity_id
            WHERE m.is_user = 0 AND m.is_system = 0
              AND t.last_message_at < ?
-           ORDER BY t.last_message_at""",
-        (cutoff,),
+           ORDER BY t.last_message_at DESC""",
+        ((then - timedelta(days=older_than_days)).isoformat(),),
     ).fetchall()
+    stale_cutoff = (then - timedelta(days=stale_days)).isoformat()
+    live = [r for r in rows if r["last_message_at"] >= stale_cutoff]
+    return live, len(rows) - len(live)
 
 
 def upcoming_events(conn: sqlite3.Connection, days: int, now: str) -> list[sqlite3.Row]:
@@ -99,23 +104,36 @@ def build_digest(conn: sqlite3.Connection, cfg: dict | None = None,
     since = _since_watermark(conn)
     dg = cfg.get("digest") or {}
 
+    ignored = entities.load_ignored()
+
     lines = [f"# Digest — {now[:10]}", ""]
     lines.append(f"_Activity since {since[:16]}_")
     lines.append("")
     lines.append("## New messages")
     rows = new_activity(conn, since)
-    if rows:
-        for r in rows:
+    n_ignored = 0
+    shown = []
+    for r in rows:
+        if entities.is_ignored(conn, r["source"], r["sender"] or "", ignored):
+            n_ignored += 1
+        else:
+            shown.append(r)
+    if shown:
+        for r in shown:
             who = "you" if r["is_user"] else (r["sender"] or "?")
             ctx = r["subject"] or r["chat_name"] or r["thread_id"]
             preview = (r["preview"] or "").splitlines()[0][:120]
             lines.append(f"- `{r['ts'][:16]}` [{r['source']}] **{who}** in *{ctx}* — {preview}")
     else:
         lines.append("Nothing new.")
+    if n_ignored:
+        lines.append(f"- _…plus {n_ignored} from ignored senders_")
     lines.append("")
 
     lines.append(f"## Awaiting your reply (>{dg.get('awaiting_reply_days', 3)}d)")
-    rows = awaiting_reply(conn, dg.get("awaiting_reply_days", 3), now)
+    live, n_stale = awaiting_reply(conn, dg.get("awaiting_reply_days", 3), now)
+    rows = [r for r in live
+            if not entities.is_ignored(conn, r["source"], r["sender"] or "", ignored)]
     if rows:
         for r in rows:
             who = r["entity_name"] or r["sender"] or "?"
@@ -123,6 +141,9 @@ def build_digest(conn: sqlite3.Connection, cfg: dict | None = None,
             lines.append(f"- [{r['source']}] *{ctx}* — last from **{who}** at `{r['last_message_at'][:16]}`")
     else:
         lines.append("Nothing outstanding.")
+    if n_stale:
+        lines.append(f"- _…{n_stale} stale threads (>14d, unreplied — written off "
+                     f"by the staleness rule; senders are auto-triage candidates)_")
     lines.append("")
 
     lines.append(f"## Upcoming ({dg.get('upcoming_days', 7)}d)")
