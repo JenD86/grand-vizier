@@ -26,10 +26,14 @@ def cmd_sync(args) -> int:
     entities.sync_registry(conn)
     purged = entities.purge_ignored(conn) + entities.purge_user_senders(conn)
     marked = entities.mark_user_messages(conn)
+    relinked = entities.reattribute_messages(conn)
     if purged:
         print(f"purged {purged} ignored/self senders from the unmatched queue")
     if marked:
         print(f"marked {marked} existing messages as yours")
+    if relinked["senders"]:
+        print(f"re-attributed {relinked['senders']} senders / "
+              f"{relinked['recipients']} recipients to registry entities")
     sources = ([args.source] if args.source
                else ["gmail", "calendar", "whatsapp", "repos", "drive"])
     for source in sources:

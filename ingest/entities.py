@@ -6,6 +6,7 @@ names case-insensitively, phones on digit-suffix). Anything unresolved gets
 logged to unmatched_senders for the user to map; we never guess.
 """
 
+import json
 import re
 import sqlite3
 from email.utils import parseaddr
@@ -13,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-from . import config
+from . import config, db
 
 IGNORED_PATH = config.RELATIONSHIPS_DIR / "_ignored.yaml"
 
@@ -213,6 +214,40 @@ def purge_user_senders(conn: sqlite3.Connection) -> int:
             removed += 1
     conn.commit()
     return removed
+
+
+def reattribute_messages(conn: sqlite3.Connection) -> dict:
+    """Re-resolve senders + recipients on stored messages — repairs rows
+    ingested before their entities existed in the registry."""
+    stats = {"senders": 0, "recipients": 0}
+    for m in conn.execute(
+        "SELECT id, source, sender, recipients FROM messages WHERE sender IS NOT NULL"
+    ).fetchall():
+        if m["source"] == "gmail":
+            eid = resolve(conn, "email", m["sender"])
+            if eid is not None:
+                conn.execute(
+                    "UPDATE messages SET sender_entity_id = ? WHERE id = ?",
+                    (eid, m["id"]),
+                )
+                db.link_message_entity(conn, m["id"], eid, "sender")
+                stats["senders"] += 1
+            for recip in json.loads(m["recipients"] or "[]"):
+                rid = resolve(conn, "email", recip)
+                if rid is not None:
+                    db.link_message_entity(conn, m["id"], rid, "recipient")
+                    stats["recipients"] += 1
+        elif m["source"] == "whatsapp":
+            eid = resolve_email_or_phone(conn, m["sender"])
+            if eid is not None:
+                conn.execute(
+                    "UPDATE messages SET sender_entity_id = ? WHERE id = ?",
+                    (eid, m["id"]),
+                )
+                db.link_message_entity(conn, m["id"], eid, "sender")
+                stats["senders"] += 1
+    conn.commit()
+    return stats
 
 
 def mark_user_messages(conn: sqlite3.Connection) -> int:
