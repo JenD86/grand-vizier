@@ -149,11 +149,6 @@ entities:
     org: straitsai
     tier: prospect
     emails: [roger@straitsai.com]
-  - slug: tuva-ramos
-    name: Tuva Ramos
-    kind: person
-    tier: contact
-    emails: [tuva@yarrowburrow.co]
   - slug: helena-chan
     name: Helena Chan
     kind: person
