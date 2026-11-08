@@ -1,14 +1,17 @@
-# systemd user timer — daily full sync (gmail, calendar, whatsapp, repos).
+# systemd user timer — daily full sync (gmail, calendar, whatsapp, repos,
+# drive) followed by an LLM strategic briefing pushed to Telegram.
 #   cp ingest/grand-vizier-sync.{service,timer} ~/.config/systemd/user/
 #   systemctl --user daemon-reload
 #   systemctl --user enable --now grand-vizier-sync.timer
 [Unit]
-Description=Grand Vizier daily sync (mail, calendar, whatsapp, repos)
+Description=Grand Vizier daily sync + briefing (mail, calendar, whatsapp, repos, drive → Telegram)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=oneshot
 ExecStart="/home/jen/Desktop/Grand Vizier/grand-vizier/.venv/bin/vizier" sync
+ExecStart="/home/jen/Desktop/Grand Vizier/grand-vizier/.venv/bin/vizier" brief
+EnvironmentFile=%h/Desktop/Grand Vizier/grand-vizier/.env
 StandardOutput=append:%h/.local/state/grand-vizier-sync.log
 StandardError=append:%h/.local/state/grand-vizier-sync.log

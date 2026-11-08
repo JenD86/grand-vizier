@@ -89,6 +89,17 @@ def cmd_digest(args) -> int:
     return 0
 
 
+def cmd_brief(args) -> int:
+    from . import brief
+    conn = _conn()
+    entities.sync_registry(conn)
+    stats = brief.run(conn)
+    print(f"brief: {stats['words']} words → {stats['path']}")
+    if stats.get("sent"):
+        print("sent to Telegram.")
+    return 0
+
+
 def cmd_search(args) -> int:
     conn = _conn()
     for r in db.search(conn, args.query, limit=args.limit):
@@ -287,6 +298,10 @@ def main(argv=None) -> int:
 
     s = sub.add_parser("digest", help="write today's digest + refresh dossier activity")
     s.set_defaults(fn=cmd_digest)
+
+    s = sub.add_parser("brief",
+                       help="generate LLM strategic briefing and send to Telegram")
+    s.set_defaults(fn=cmd_brief)
 
     s = sub.add_parser("search", help="full-text search the corpus")
     s.add_argument("query")

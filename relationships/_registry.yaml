@@ -164,6 +164,22 @@ entities:
     name: MINEXCON Solutions
     kind: org
     tier: partner
+  - slug: paralana
+    name: Paralana Resources
+    kind: org
+    tier: prospect
+  - slug: morgan-wright
+    name: Morgan Wright
+    kind: person
+    org: paralana
+    tier: prospect
+    emails: [morgan@paralana.com.au, morgan@tarambo.com.au]
+  - slug: amber-schneider
+    name: Amber Schneider
+    kind: person
+    org: paralana
+    tier: prospect
+    emails: [amber@paralana.com.au]
 #  - slug: jane-doe
 #    name: Jane Doe
 #    kind: person

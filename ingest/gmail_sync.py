@@ -62,16 +62,18 @@ def _execute(req, tries: int = 6):
             time.sleep(min(60, 5 * 2 ** attempt) + random.random())
 
 
-def _is_engaged(thread: dict) -> bool:
-    """Match ENGAGED_QUERY locally: some message outside spam/trash is read
-    or sent by the user."""
-    for msg in thread.get("messages") or []:
-        labels = set(msg.get("labelIds") or [])
-        if "SPAM" in labels or "TRASH" in labels:
-            continue
-        if "SENT" in labels or "UNREAD" not in labels:
-            return True
-    return False
+def _is_spam_or_trash(thread: dict) -> bool:
+    """True only if every message is in SPAM or TRASH — the noise we never
+    want. Unlike _is_engaged, this does NOT skip threads that merely have
+    an unread message — a new unread message is the thing you most need."""
+    msgs = thread.get("messages") or []
+    if not msgs:
+        return True
+    return all(
+        "SPAM" in (m.get("labelIds") or []) or
+        "TRASH" in (m.get("labelIds") or [])
+        for m in msgs
+    )
 
 
 def _b64decode(data: str) -> str:
@@ -233,7 +235,7 @@ def _incremental_sync(svc, conn: sqlite3.Connection, cursor: str, user_emails: s
             thread = _execute(svc.users().threads().get(
                 userId="me", id=tid, format="full"
             ))
-            if not _is_engaged(thread):
+            if _is_spam_or_trash(thread):
                 stats["skipped"] += 1
                 continue
             s = _store_thread(conn, thread, user_emails)

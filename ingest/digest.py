@@ -122,7 +122,8 @@ def build_digest(conn: sqlite3.Connection, cfg: dict | None = None,
         for r in shown:
             who = "you" if r["is_user"] else (r["sender"] or "?")
             ctx = r["subject"] or r["chat_name"] or r["thread_id"]
-            preview = (r["preview"] or "").splitlines()[0][:120]
+            preview = (r["preview"] or "").splitlines()
+            preview = preview[0][:120] if preview else ""
             lines.append(f"- `{r['ts'][:16]}` [{r['source']}] **{who}** in *{ctx}* — {preview}")
     else:
         lines.append("Nothing new.")
@@ -216,7 +217,8 @@ def _auto_section(conn: sqlite3.Connection, entity: sqlite3.Row, now: str) -> st
         for m in recent:
             who = "you" if m["is_user"] else (m["sender"] or "?")
             ctx = m["subject"] or m["chat_name"] or ""
-            preview = m["preview"].splitlines()[0][:100]
+            preview = m["preview"].splitlines()
+            preview = preview[0][:100] if preview else ""
             body.append(f"- `{m['ts'][:16]}` [{m['source']}] {who} — {ctx} — {preview}")
     else:
         body.append("No recorded traffic yet.")
