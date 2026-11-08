@@ -16,7 +16,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import config, db, digest, entities
+from . import config, db, digest, entities, sheets
 
 MODEL = "openai/gpt-4o-mini"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -107,6 +107,7 @@ def build_prompt(conn: sqlite3.Connection, now: str) -> str:
     digest_text = digest.build_digest(conn, config.load_config(), now)
     dossiers = _dossier_snippets(conn)
     prior = _recent_briefs()
+    warm = sheets.warm_outreach_summary()
     return f"""\
 # Strategic objective
 {objective}
@@ -117,10 +118,15 @@ def build_prompt(conn: sqlite3.Connection, now: str) -> str:
 # Active entities (last 14 days, curated dossier background)
 {dossiers}
 
+# Warm outreach pipeline (from Google Sheets)
+{warm}
+
 # Recent briefings (for continuity — don't re-litigate settled calls)
 {prior}
 
-Produce today's briefing."""
+Produce today's briefing. Cross-reference the warm outreach sheet against
+actual corpus traffic — flag contacts marked Active with no recent reply,
+and contacts whose last sheet date is stale vs. their last corpus message."""
 
 
 def _llm_brief(prompt: str, now: str) -> str:
