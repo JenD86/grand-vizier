@@ -179,6 +179,97 @@ entities:
     org: paralana
     tier: prospect
     emails: [amber@paralana.com.au]
+  # ---- warm outreach: active contacts ----
+  - slug: valentis-asia
+    name: Valentis Asia
+    kind: org
+    tier: prospect
+  - slug: michael-phin
+    name: Michael Phin
+    kind: person
+    org: valentis-asia
+    tier: prospect
+    emails: [mphin@valentisasia.com]
+  - slug: capdrill
+    name: Capdrill
+    kind: org
+    tier: prospect
+  - slug: jamie-boyton
+    name: Jamie Boyton
+    kind: person
+    org: capdrill
+    tier: prospect
+    emails: [jamie.boyton@capdrill.com]
+  - slug: micromine
+    name: MicroMine
+    kind: org
+    tier: prospect
+  - slug: albert-wijaya
+    name: Albert Wijaya
+    kind: person
+    org: micromine
+    tier: prospect
+    emails: [awijaya@micromine.com]
+  - slug: anm
+    name: ANM
+    kind: org
+    tier: prospect
+  - slug: rafael-araujo
+    name: Rafael de Araújo
+    kind: person
+    org: anm
+    tier: prospect
+    emails: [rafael.araujo@anm.tl]
+  - slug: aspermont
+    name: Aspermont
+    kind: org
+    tier: prospect
+  - slug: alex-kent
+    name: Alex Kent
+    kind: person
+    org: aspermont
+    tier: prospect
+    emails: [alex.kent@aspermont.com]
+  - slug: lightning-minerals
+    name: Lightning Minerals
+    kind: org
+    tier: prospect
+  - slug: tbrice
+    name: T. Brice
+    kind: person
+    org: lightning-minerals
+    tier: prospect
+    emails: [tbrice@lightningminerals.com.au]
+  - slug: michael-brown
+    name: Michael Brown
+    kind: person
+    tier: prospect
+    emails: [michael.brown0920@gmail.com]
+  - slug: arethuse
+    name: Arethuse
+    kind: org
+    tier: prospect
+  - slug: remi-bosc
+    name: Rémi Bosc
+    kind: person
+    org: arethuse
+    tier: prospect
+    emails: [remi.bosc@arethuse.com]
+  - slug: halo-robotics
+    name: Halo Robotics
+    kind: org
+    tier: prospect
+  - slug: eli-halo
+    name: Eli
+    kind: person
+    org: halo-robotics
+    tier: prospect
+    emails: [eli@halo-robotics.com]
+  - slug: silk-energy
+    name: Silk Energy
+    kind: org
+    tier: prospect
+    phones: ["+61448005555"]
 #  - slug: jane-doe
 #    name: Jane Doe
 #    kind: person
