@@ -257,6 +257,10 @@ func (b *bridge) dumpContacts() {
 func (b *bridge) onEvent(evt interface{}) {
 	switch v := evt.(type) {
 	case *events.Message:
+		// Skip status broadcasts and broadcast lists — not conversations.
+		if v.Info.Chat.Server == types.BroadcastServer {
+			return
+		}
 		rec := b.record(v.Info.Chat, v.Info.Sender, v.Info.ID,
 			v.Info.Timestamp, v.Info.IsFromMe, false,
 			v.Info.PushName, b.chatName(v.Info.Chat), v.Message)
