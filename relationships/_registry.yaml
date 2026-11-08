@@ -24,9 +24,13 @@ entities:
   - slug: kipley
     name: Kipley Pte Ltd
     kind: org
-    tier: internal
+    tier: partner
+  - slug: straitsai
+    name: StraitsAI
+    kind: org
+    tier: partner
   - slug: lexikat
-    name: Lexikat
+    name: Lexikat (former name of Eigenform)
     kind: org
     tier: internal
   - slug: elijah-ng
@@ -45,24 +49,24 @@ entities:
     name: Henry Lin
     kind: person
     org: kipley
-    tier: team
+    tier: former
     emails: [henry@kip.pro]
   - slug: joe-dhitya
     name: Joe Dhitya
     kind: person
-    org: kipley
+    org: eigenform-ai
     tier: team
     emails: [joedhitya@kip.pro, joedhitya@gmail.com]
   - slug: julian-peh
     name: Julian Peh
     kind: person
     org: kipley
-    tier: team
+    tier: partner
     emails: [julian@kip.pro, julian.peh@outlook.com]
   - slug: ridho
-    name: Ridho
+    name: Ridho Dinarto
     kind: person
-    org: lexikat
+    org: eigenform-ai
     tier: team
     emails: [ridho@lexikat.com]
   # ---- active external threads ----
