@@ -125,8 +125,12 @@ def build_prompt(conn: sqlite3.Connection, now: str) -> str:
 {prior}
 
 Produce today's briefing. Cross-reference the warm outreach sheet against
-actual corpus traffic — flag contacts marked Active with no recent reply,
-and contacts whose last sheet date is stale vs. their last corpus message."""
+actual corpus traffic in both directions:
+- Active contacts with no recent reply in the corpus → flag as needing a push.
+- Paused/Dead contacts who HAVE sent recent messages → flag as "re-engage
+  and update the sheet to Active" — don't ignore them just because the sheet
+  says Paused or Dead.
+- Contacts whose last sheet date is stale vs. their last corpus message."""
 
 
 def _llm_brief(prompt: str, now: str) -> str:
