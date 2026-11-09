@@ -305,10 +305,12 @@ ignored:
   - aavso@aavso.org
   - global@insights.teamviewer.com
   - gradadmissions@stonybrook.edu
+  - invitations@linkedin.com
   domains:
   - outlook.sg
   - minexconsolutions.com
   - iotworkz.sg
   - nextmaps.com.au
-  wa_names: []
+  wa_names:
+  - Kk Valanche Lau
   phones: []
