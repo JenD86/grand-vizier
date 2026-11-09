@@ -23,8 +23,11 @@ _URL_RE = re.compile(
 
 
 def manifest(path: Path | None = None) -> list[str]:
-    """Repo full-names (org/name) parsed from github_repos.txt."""
+    """Repo full-names (org/name) parsed from github_repos.txt.
+    Missing manifest = no repos configured — not an error."""
     path = path or config.DATA_DIR / "github_repos.txt"
+    if not path.exists():
+        return []
     repos = []
     for line in path.read_text().splitlines():
         m = _URL_RE.search(line.strip())
