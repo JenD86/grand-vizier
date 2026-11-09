@@ -1,294 +1,308 @@
-# Canonical entity registry — the source of truth for resolving people and
-# organizations across Gmail, WhatsApp, and Calendar.
-#
-# Each entry:
-#   slug:      unique key, also the dossier filename (relationships/<slug>.md)
-#   name:      canonical display name
-#   kind:      person | org
-#   org:       (optional) slug of the org this person belongs to
-#   tier:      freeform — e.g. investor, prospect, champion, partner, press
-#   emails:    every address they write or receive mail from
-#   phones:    E.164 preferred ("+15551234567"); digits are what matter
-#   wa_names:  WhatsApp display names exactly as they appear in chat exports
-#
-# Resolution is deterministic: a message only attaches to an entity when an
-# identifier matches exactly (phones compare on digits). Unknown senders are
-# logged as unmatched so you can extend this registry — never guessed.
-
 entities:
-  # ---- internal team ----
-  - slug: eigenform-ai
-    name: Eigenform AI
-    kind: org
-    tier: internal
-  - slug: kipley
-    name: Kipley Pte Ltd
-    kind: org
-    tier: partner
-  - slug: straitsai
-    name: StraitsAI
-    kind: org
-    tier: partner
-  - slug: lexikat
-    name: Lexikat (former name of Eigenform)
-    kind: org
-    tier: internal
-  - slug: elijah-ng
-    name: Elijah Ng
-    kind: person
-    org: eigenform-ai
-    tier: team
-    emails: [elijah@eigenform.ai, elijah@lexikat.com]
-  - slug: akira-rafhael
-    name: Akira Rafhael
-    kind: person
-    org: eigenform-ai
-    tier: team
-    emails: [akira@eigenform.ai, akira@lexikat.com]
-  - slug: henry-lin
-    name: Henry Lin
-    kind: person
-    org: kipley
-    tier: former
-    emails: [henry@kip.pro]
-  - slug: joe-dhitya
-    name: Joe Dhitya
-    kind: person
-    org: eigenform-ai
-    tier: team
-    emails: [joedhitya@kip.pro, joedhitya@gmail.com]
-  - slug: julian-peh
-    name: Julian Peh
-    kind: person
-    org: kipley
-    tier: partner
-    emails: [julian@kip.pro, julian.peh@outlook.com]
-  - slug: ridho
-    name: Ridho Dinarto
-    kind: person
-    org: eigenform-ai
-    tier: team
-    emails: [ridho@lexikat.com]
-  # ---- active external threads ----
-  - slug: mark-frayman
-    name: Mark Frayman
-    kind: person
-    org: orionrp
-    tier: prospect
-    emails: [mfrayman@orionrp.com]
-  - slug: orionrp
-    name: Orion RP
-    kind: org
-    tier: prospect
-  - slug: kazuki-yamaguchi
-    name: Kazuki Yamaguchi
-    kind: person
-    org: datalabs
-    tier: partner
-    emails: [kazuki.yamaguchi@datalabs.jp]
-  - slug: datalabs
-    name: DataLabs
-    kind: org
-    tier: partner
-  - slug: daniela-paxton
-    name: Daniela Paxton
-    kind: person
-    org: fastercapital
-    tier: investor
-    emails: [daniela.paxton@fastercapital.com]
-  - slug: fastercapital
-    name: FasterCapital
-    kind: org
-    tier: investor
-  - slug: helen-anderson
-    name: Helen Anderson
-    kind: person
-    org: mriwa
-    tier: grant-body
-    emails: [helen.anderson@mriwa.wa.gov.au]
-  - slug: mriwa
-    name: MRIWA
-    kind: org
-    tier: grant-body
-  - slug: vivek-mishra
-    name: Vivek Mishra
-    kind: person
-    org: qoulomb
-    tier: vendor
-    emails: [vivek@qoulomb.com]
-  - slug: sourabh
-    name: Sourabh
-    kind: person
-    org: qoulomb
-    tier: vendor
-    emails: [sourabh@qoulomb.com]
-  - slug: qoulomb
-    name: Qoulomb
-    kind: org
-    tier: vendor
-  - slug: owen-nextmaps
-    name: Owen
-    kind: person
-    org: nextmaps
-    tier: prospect
-    emails: [owen@nextmaps.com.au]
-  - slug: nextmaps
-    name: NextMaps
-    kind: org
-    tier: prospect
-  - slug: simon-adams
-    name: Simon Adams
-    kind: person
-    org: centrifugal-metals
-    tier: prospect
-    emails: [simon.adams@centrifugalmetals.com]
-  - slug: hugo-schmidt
-    name: Hugo Schmidt
-    kind: person
-    tier: academic
-    emails: [hugo.schmidt@cares.cam.ac.uk]
-  - slug: roger-simoes
-    name: Roger Simões
-    kind: person
-    org: straitsai
-    tier: prospect
-    emails: [roger@straitsai.com]
-  - slug: helena-chan
-    name: Helena Chan
-    kind: person
-    org: cloud-ace
-    tier: vendor
-    emails: [helena.chan@cloud-ace.com]
-  - slug: minexcon
-    name: MINEXCON Solutions
-    kind: org
-    tier: partner
-  - slug: paralana
-    name: Paralana Resources
-    kind: org
-    tier: prospect
-  - slug: morgan-wright
-    name: Morgan Wright
-    kind: person
-    org: paralana
-    tier: prospect
-    emails: [morgan@paralana.com.au, morgan@tarambo.com.au]
-  - slug: amber-schneider
-    name: Amber Schneider
-    kind: person
-    org: paralana
-    tier: prospect
-    emails: [amber@paralana.com.au]
-  # ---- warm outreach: active contacts ----
-  - slug: valentis-asia
-    name: Valentis Asia
-    kind: org
-    tier: prospect
-  - slug: michael-phin
-    name: Michael Phin
-    kind: person
-    org: valentis-asia
-    tier: prospect
-    emails: [mphin@valentisasia.com]
-  - slug: capdrill
-    name: Capdrill
-    kind: org
-    tier: prospect
-  - slug: jamie-boyton
-    name: Jamie Boyton
-    kind: person
-    org: capdrill
-    tier: prospect
-    emails: [jamie.boyton@capdrill.com]
-  - slug: micromine
-    name: MicroMine
-    kind: org
-    tier: prospect
-  - slug: albert-wijaya
-    name: Albert Wijaya
-    kind: person
-    org: micromine
-    tier: prospect
-    emails: [awijaya@micromine.com]
-  - slug: anm
-    name: ANM
-    kind: org
-    tier: prospect
-  - slug: rafael-araujo
-    name: Rafael de Araújo
-    kind: person
-    org: anm
-    tier: prospect
-    emails: [rafael.araujo@anm.tl]
-  - slug: aspermont
-    name: Aspermont
-    kind: org
-    tier: prospect
-  - slug: alex-kent
-    name: Alex Kent
-    kind: person
-    org: aspermont
-    tier: prospect
-    emails: [alex.kent@aspermont.com]
-  - slug: lightning-minerals
-    name: Lightning Minerals
-    kind: org
-    tier: prospect
-  - slug: tbrice
-    name: T. Brice
-    kind: person
-    org: lightning-minerals
-    tier: prospect
-    emails: [tbrice@lightningminerals.com.au]
-  - slug: michael-brown
-    name: Michael Brown
-    kind: person
-    tier: prospect
-    emails: [michael.brown0920@gmail.com]
-  - slug: arethuse
-    name: Arethuse
-    kind: org
-    tier: prospect
-  - slug: remi-bosc
-    name: Rémi Bosc
-    kind: person
-    org: arethuse
-    tier: prospect
-    emails: [remi.bosc@arethuse.com]
-  - slug: halo-robotics
-    name: Halo Robotics
-    kind: org
-    tier: prospect
-  - slug: eli-halo
-    name: Eli
-    kind: person
-    org: halo-robotics
-    tier: prospect
-    emails: [eli@halo-robotics.com]
-  - slug: silk-energy
-    name: Silk Energy
-    kind: org
-    tier: prospect
-    phones: ["+61448005555"]
-  - slug: espol
-    name: ESPOL (Escuela Superior Politécnica del Litoral)
-    kind: org
-    tier: partner
-  - slug: andres-velastegui
-    name: Andres Danilo Velastegui Montoya
-    kind: person
-    org: espol
-    tier: partner
-    emails: [dvelaste@espol.edu.ec]
-#  - slug: jane-doe
-#    name: Jane Doe
-#    kind: person
-#    org: acme-corp
-#    tier: investor
-#    emails: [jane@acme.com, jane.doe@gmail.com]
-#    phones: ["+15551234567"]
-#    wa_names: ["Jane D"]
-#  - slug: acme-corp
-#    name: Acme Corp
-#    kind: org
-#    tier: prospect
+- slug: eigenform-ai
+  name: Eigenform AI
+  kind: org
+  tier: internal
+- slug: kipley
+  name: Kipley Pte Ltd
+  kind: org
+  tier: partner
+- slug: straitsai
+  name: StraitsAI
+  kind: org
+  tier: partner
+- slug: lexikat
+  name: Lexikat (former name of Eigenform)
+  kind: org
+  tier: internal
+- slug: elijah-ng
+  name: Elijah Ng
+  kind: person
+  org: eigenform-ai
+  tier: team
+  emails:
+  - elijah@eigenform.ai
+  - elijah@lexikat.com
+- slug: akira-rafhael
+  name: Akira Rafhael
+  kind: person
+  org: eigenform-ai
+  tier: team
+  emails:
+  - akira@eigenform.ai
+  - akira@lexikat.com
+- slug: henry-lin
+  name: Henry Lin
+  kind: person
+  org: kipley
+  tier: former
+  emails:
+  - henry@kip.pro
+- slug: joe-dhitya
+  name: Joe Dhitya
+  kind: person
+  org: eigenform-ai
+  tier: team
+  emails:
+  - joedhitya@kip.pro
+  - joedhitya@gmail.com
+- slug: julian-peh
+  name: Julian Peh
+  kind: person
+  org: kipley
+  tier: partner
+  emails:
+  - julian@kip.pro
+  - julian.peh@outlook.com
+- slug: ridho
+  name: Ridho Dinarto
+  kind: person
+  org: eigenform-ai
+  tier: team
+  emails:
+  - ridho@lexikat.com
+- slug: mark-frayman
+  name: Mark Frayman
+  kind: person
+  org: orionrp
+  tier: prospect
+  emails:
+  - mfrayman@orionrp.com
+- slug: orionrp
+  name: Orion RP
+  kind: org
+  tier: prospect
+- slug: kazuki-yamaguchi
+  name: Kazuki Yamaguchi
+  kind: person
+  org: datalabs
+  tier: partner
+  emails:
+  - kazuki.yamaguchi@datalabs.jp
+- slug: datalabs
+  name: DataLabs
+  kind: org
+  tier: partner
+- slug: daniela-paxton
+  name: Daniela Paxton
+  kind: person
+  org: fastercapital
+  tier: investor
+  emails:
+  - daniela.paxton@fastercapital.com
+- slug: fastercapital
+  name: FasterCapital
+  kind: org
+  tier: investor
+- slug: helen-anderson
+  name: Helen Anderson
+  kind: person
+  org: mriwa
+  tier: grant-body
+  emails:
+  - helen.anderson@mriwa.wa.gov.au
+- slug: mriwa
+  name: MRIWA
+  kind: org
+  tier: grant-body
+- slug: vivek-mishra
+  name: Vivek Mishra
+  kind: person
+  org: qoulomb
+  tier: vendor
+  emails:
+  - vivek@qoulomb.com
+- slug: sourabh
+  name: Sourabh
+  kind: person
+  org: qoulomb
+  tier: vendor
+  emails:
+  - sourabh@qoulomb.com
+- slug: qoulomb
+  name: Qoulomb
+  kind: org
+  tier: vendor
+- slug: owen-nextmaps
+  name: Owen
+  kind: person
+  org: nextmaps
+  tier: prospect
+  emails:
+  - owen@nextmaps.com.au
+- slug: nextmaps
+  name: NextMaps
+  kind: org
+  tier: prospect
+- slug: simon-adams
+  name: Simon Adams
+  kind: person
+  org: centrifugal-metals
+  tier: prospect
+  emails:
+  - simon.adams@centrifugalmetals.com
+- slug: hugo-schmidt
+  name: Hugo Schmidt
+  kind: person
+  tier: academic
+  emails:
+  - hugo.schmidt@cares.cam.ac.uk
+- slug: roger-simoes
+  name: Roger Simões
+  kind: person
+  org: straitsai
+  tier: prospect
+  emails:
+  - roger@straitsai.com
+- slug: helena-chan
+  name: Helena Chan
+  kind: person
+  org: cloud-ace
+  tier: vendor
+  emails:
+  - helena.chan@cloud-ace.com
+- slug: minexcon
+  name: MINEXCON Solutions
+  kind: org
+  tier: partner
+- slug: paralana
+  name: Paralana Resources
+  kind: org
+  tier: prospect
+- slug: morgan-wright
+  name: Morgan Wright
+  kind: person
+  org: paralana
+  tier: prospect
+  emails:
+  - morgan@paralana.com.au
+  - morgan@tarambo.com.au
+- slug: amber-schneider
+  name: Amber Schneider
+  kind: person
+  org: paralana
+  tier: prospect
+  emails:
+  - amber@paralana.com.au
+- slug: valentis-asia
+  name: Valentis Asia
+  kind: org
+  tier: prospect
+- slug: michael-phin
+  name: Michael Phin
+  kind: person
+  org: valentis-asia
+  tier: prospect
+  emails:
+  - mphin@valentisasia.com
+- slug: capdrill
+  name: Capdrill
+  kind: org
+  tier: prospect
+- slug: jamie-boyton
+  name: Jamie Boyton
+  kind: person
+  org: capdrill
+  tier: prospect
+  emails:
+  - jamie.boyton@capdrill.com
+- slug: micromine
+  name: MicroMine
+  kind: org
+  tier: prospect
+- slug: albert-wijaya
+  name: Albert Wijaya
+  kind: person
+  org: micromine
+  tier: prospect
+  emails:
+  - awijaya@micromine.com
+- slug: anm
+  name: ANM
+  kind: org
+  tier: prospect
+- slug: rafael-araujo
+  name: Rafael de Araújo
+  kind: person
+  org: anm
+  tier: prospect
+  emails:
+  - rafael.araujo@anm.tl
+- slug: aspermont
+  name: Aspermont
+  kind: org
+  tier: prospect
+- slug: alex-kent
+  name: Alex Kent
+  kind: person
+  org: aspermont
+  tier: prospect
+  emails:
+  - alex.kent@aspermont.com
+- slug: lightning-minerals
+  name: Lightning Minerals
+  kind: org
+  tier: prospect
+- slug: tbrice
+  name: T. Brice
+  kind: person
+  org: lightning-minerals
+  tier: prospect
+  emails:
+  - tbrice@lightningminerals.com.au
+- slug: michael-brown
+  name: Michael Brown
+  kind: person
+  tier: prospect
+  emails:
+  - michael.brown0920@gmail.com
+- slug: arethuse
+  name: Arethuse
+  kind: org
+  tier: prospect
+- slug: remi-bosc
+  name: Rémi Bosc
+  kind: person
+  org: arethuse
+  tier: prospect
+  emails:
+  - remi.bosc@arethuse.com
+- slug: halo-robotics
+  name: Halo Robotics
+  kind: org
+  tier: prospect
+- slug: eli-halo
+  name: Eli
+  kind: person
+  org: halo-robotics
+  tier: prospect
+  emails:
+  - eli@halo-robotics.com
+- slug: silk-energy
+  name: Silk Energy
+  kind: org
+  tier: prospect
+  phones:
+  - '+61448005555'
+- slug: espol
+  name: ESPOL (Escuela Superior Politécnica del Litoral)
+  kind: org
+  tier: partner
+- slug: andres-velastegui
+  name: Andres Danilo Velastegui Montoya
+  kind: person
+  org: espol
+  tier: partner
+  emails:
+  - dvelaste@espol.edu.ec
+- slug: a-star
+  name: A*STAR
+  kind: org
+  tier: partner
+  emails: []
+- slug: rick-goh
+  name: Rick Siow Mong Goh
+  kind: person
+  org: a-star
+  tier: academic
+  emails: []
