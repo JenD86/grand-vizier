@@ -270,6 +270,16 @@ entities:
     kind: org
     tier: prospect
     phones: ["+61448005555"]
+  - slug: espol
+    name: ESPOL (Escuela Superior Politécnica del Litoral)
+    kind: org
+    tier: partner
+  - slug: andres-velastegui
+    name: Andres Danilo Velastegui Montoya
+    kind: person
+    org: espol
+    tier: partner
+    emails: [dvelaste@espol.edu.ec]
 #  - slug: jane-doe
 #    name: Jane Doe
 #    kind: person
